@@ -1,5 +1,89 @@
 @import "tailwindcss";
 
-* {
+html, body {
     background-color: white;
+}
+
+.type-badge {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    line-height: 1;
+    border: 1px solid rgba(0,0,0,0.06);
+    margin: 0.125rem;
+}
+
+.type-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    border: 1px solid rgba(0,0,0,0.06);
+    cursor: pointer;
+    background: #fafafa;
+    color: #2b2b2b;
+}
+
+.type-pill.active {
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+}
+
+.type-grass { background: #dcefc9; color: #14532d; }
+.type-fire { background: #ffd7d2; color: #7f1d1d; }
+.type-water { background: #dbeafe; color: #075985; }
+.type-bug { background: #ecfccb; color: #365314; }
+.type-normal { background: #f3f4f6; color: #111827; }
+.type-electric { background: #fff7c2; color: #92400e; }
+.type-psychic { background: #ffe4f0; color: #86198f; }
+.type-rock { background: #f1f2f4; color: #333033; }
+.type-ground { background: #fff4e6; color: #9a3412; }
+.type-ghost { background: #f3e8ff; color: #5b21b6; }
+.type-ice { background: #ecfeff; color: #155e75; }
+.type-fighting { background: #ffe7e6; color: #9a031e; }
+.type-poison { background: #fce7ff; color: #6b21a8; }
+.type-dragon { background: #e9e7ff; color: #3730a3; }
+.type-fairy { background: #fff1f2; color: #7f1d1d; }
+.type-steel { background: #f8fafc; color: #0f172a; }
+.type-flying { background: #eef2ff; color: #1e40af; }
+
+.type-pill.active.type-grass { background: #14532d; }
+.type-pill.active.type-fire { background: #7f1d1d; }
+.type-pill.active.type-water { background: #075985; }
+.type-pill.active.type-bug { background: #365314; }
+.type-pill.active.type-normal { background: #111827; }
+.type-pill.active.type-electric { background: #92400e; }
+.type-pill.active.type-psychic { background: #86198f; }
+.type-pill.active.type-rock { background: #333033; }
+.type-pill.active.type-ground { background: #9a3412; }
+.type-pill.active.type-ghost { background: #5b21b6; }
+.type-pill.active.type-ice { background: #155e75; }
+.type-pill.active.type-fighting { background: #9a031e; }
+.type-pill.active.type-poison { background: #6b21a8; }
+.type-pill.active.type-dragon { background: #3730a3; }
+.type-pill.active.type-fairy { background: #7f1d1d; }
+.type-pill.active.type-steel { background: #0f172a; }
+.type-pill.active.type-flying { background: #1e40af; }
+
+.type-pill.active.type-grass,
+.type-pill.active.type-fire,
+.type-pill.active.type-water,
+.type-pill.active.type-bug,
+.type-pill.active.type-normal,
+.type-pill.active.type-electric,
+.type-pill.active.type-psychic,
+.type-pill.active.type-rock,
+.type-pill.active.type-ground,
+.type-pill.active.type-ghost,
+.type-pill.active.type-ice,
+.type-pill.active.type-fighting,
+.type-pill.active.type-poison,
+.type-pill.active.type-dragon,
+.type-pill.active.type-fairy,
+.type-pill.active.type-steel,
+.type-pill.active.type-flying {
+    color: #fff !important;
+    border-color: rgba(255,255,255,0.06);
 }

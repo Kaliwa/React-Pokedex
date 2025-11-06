@@ -14,83 +14,105 @@ export default function Page() {
   const [isLoading, setIsLoading] = useState(false);
   const [debouncedName, setDebouncedName] = useState("");
   const [hasMore, setHasMore] = useState(true);
+
   const fetchingRef = useRef(false);
+  const isInitialMountRef = useRef(true);
 
-  const fetchPage = useCallback(async (pageNum, limitNum, append = false) => {
-    if (fetchingRef.current) return;
-    fetchingRef.current = true;
-    setIsLoading(true);
-    try {
-      const response = await getPokemons({ limit: limitNum, page: pageNum });
-      let items = [];
-      if (Array.isArray(response)) items = response;
-      else if (response && Array.isArray(response.results)) items = response.results;
-      else if (response && Array.isArray(response.pokemons)) items = response.pokemons;
-
+  const fetchPage = useCallback(
+    async (pageNum, limitNum, append = false) => {
+      if (fetchingRef.current) return;
+      fetchingRef.current = true;
+      setIsLoading(true);
       try {
-        setAvailableTypes((prev) => {
-          const newTypes = new Set(prev);
-          for (const item of items) {
-            const raw = item?.types;
-            if (Array.isArray(raw)) {
-              for (const t of raw) {
-                const typeName = typeof t === "string" ? t : t?.type?.name ?? t?.name;
+        const response = await getPokemons({ limit: limitNum, page: pageNum });
+        let items = [];
+        if (Array.isArray(response)) items = response;
+        else if (response && Array.isArray(response.results)) items = response.results;
+        else if (response && Array.isArray(response.pokemons)) items = response.pokemons;
+
+        try {
+          setAvailableTypes((prev) => {
+            const newTypes = new Set(prev);
+            for (const item of items) {
+              const raw = item?.types ?? item?.type ?? [];
+              if (Array.isArray(raw)) {
+                for (const rawType of raw) {
+                  const typeName = typeof rawType === "string" ? rawType : rawType?.type?.name ?? rawType?.name;
+                  if (typeName) newTypes.add(typeName);
+                }
+              } else if (raw) {
+                const typeName = typeof raw === "string" ? raw : raw?.type?.name ?? raw?.name;
                 if (typeName) newTypes.add(typeName);
               }
-            } else if (item?.type) {
-              if (Array.isArray(item.type)) {
-                for (const t of item.type) newTypes.add(t);
-              } else newTypes.add(item.type);
             }
-          }
-          return Array.from(newTypes);
-        });
-      } catch (e) {}
+            return Array.from(newTypes);
+          });
+        } catch (e) {
+          console.error("Failed to extract types:", e);
+        }
 
-      if (append) {
-        setPokemonList((prev) => {
-          const map = new Map(prev.map((item) => [item.id ?? item.name, item]));
-          for (const item of items) map.set(item.id ?? item.name, item);
-          return Array.from(map.values());
-        });
-      } else {
-        setPokemonList(items);
+        if (append) {
+          setPokemonList((prev) => {
+            const map = new Map(prev.map((item) => [item.id ?? item.name, item]));
+            for (const item of items) map.set(item.id ?? item.name, item);
+            return Array.from(map.values());
+          });
+        } else {
+          setPokemonList(items);
+        }
+
+        setHasMore(items.length === 0 ? false : items.length >= limitNum);
+      } catch (err) {
+        setHasMore(false);
+      } finally {
+        fetchingRef.current = false;
+        setIsLoading(false);
       }
-
-      setHasMore(items.length === 0 ? false : items.length >= limitNum);
-    } catch (err) {
-      setHasMore(false);
-    } finally {
-      fetchingRef.current = false;
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     setCurrentPage(1);
     fetchPage(1, pageLimit, false);
-  }, [pageLimit, fetchPage]);
+  }, [pageLimit]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedName(nameFilter), 300);
-    return () => clearTimeout(t);
+    const timeoutId = setTimeout(() => setDebouncedName(nameFilter), 300);
+    return () => clearTimeout(timeoutId);
   }, [nameFilter]);
 
+  const clearFilters = useCallback(() => {
+    setNameFilter("");
+    setSelectedTypes([]);
+    setDebouncedName("");
+    setCurrentPage(1);
+    setHasMore(true);
+    fetchPage(1, pageLimit, false);
+  }, [fetchPage, pageLimit]);
+
+  useEffect(() => {
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
+    setCurrentPage(1);
+    setHasMore(true);
+    fetchPage(1, pageLimit, false);
+  }, [debouncedName, selectedTypes]);
+
   const filteredPokemons = useMemo(() => {
-    return pokemonList.filter((p) => {
-      if (debouncedName && typeof p.name === "string") {
-        if (!p.name.toLowerCase().includes(debouncedName.toLowerCase())) return false;
+    return pokemonList.filter((pokemonItem) => {
+      if (debouncedName && typeof pokemonItem.name === "string") {
+        if (!pokemonItem.name.toLowerCase().includes(debouncedName.toLowerCase())) return false;
       }
 
       if (selectedTypes.length > 0) {
-        const raw = p?.types ?? p?.type ?? [];
+        const raw = pokemonItem?.types ?? pokemonItem?.type ?? [];
         let pTypes = [];
-        if (Array.isArray(raw)) {
-          pTypes = raw.map((t) => (typeof t === "string" ? t : t?.type?.name ?? t?.name));
-        } else if (raw) {
-          pTypes = Array.isArray(raw) ? raw : [raw];
-        }
-        const has = pTypes.some((t) => selectedTypes.includes(t));
+        if (Array.isArray(raw)) pTypes = raw.map((rawType) => (typeof rawType === "string" ? rawType : rawType?.type?.name ?? rawType?.name));
+        else if (raw) pTypes = Array.isArray(raw) ? raw : [raw];
+        const has = pTypes.some((typeName) => selectedTypes.includes(typeName));
         if (!has) return false;
       }
 
@@ -108,8 +130,8 @@ export default function Page() {
       if (!hasMore || isLoading) return;
       const scrollPosition = window.innerHeight + window.scrollY;
       const threshold = document.body.offsetHeight - 300;
-      if (scrollPosition >= threshold) {
-        setCurrentPage((p) => p + 1);
+        if (scrollPosition >= threshold) {
+        setCurrentPage((prevPage) => prevPage + 1);
       }
     };
     window.addEventListener("scroll", onScroll);
@@ -118,68 +140,82 @@ export default function Page() {
   }, [hasMore, isLoading]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-4xl flex-col items-center justify-start py-12 px-6 bg-white dark:bg-black sm:items-start">
-        <header className="w-full flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Pokedex</h1>
-          <div className="flex items-center gap-2">
-            <label className="text-sm">Limit:</label>
-            <select
-              value={pageLimit}
-              onChange={(e) => setPageLimit(Number(e.target.value))}
-              className="border rounded px-2 py-1"
-            >
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
+    <div className="min-h-screen bg-zinc-50 font-sans">
+      <main className="mx-auto w-full max-w-5xl p-6">
+        <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">Pokedex</h1>
           </div>
-        </header>
-        
-        <div className="w-full mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 w-full sm:w-1/2">
+
+          <div className="flex items-center gap-3 w-full sm:w-auto">
             <input
               value={nameFilter}
               onChange={(e) => setNameFilter(e.target.value)}
               placeholder="Filtrer par nom..."
-              className="w-full border rounded px-3 py-2"
+              className="flex-1 rounded-lg px-3 py-2 shadow-sm border border-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-300"
             />
-          </div>
 
-          <div className="mt-2 sm:mt-0 w-full sm:w-1/2">
-            <div className="flex flex-wrap gap-2">
-              {availableTypes.length === 0 ? (
-                <span className="text-sm text-zinc-500">Types: —</span>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-sm">Limit</span>
+              <select
+                value={pageLimit}
+                onChange={(e) => setPageLimit(Number(e.target.value))}
+                className="rounded-lg px-3 py-2 border border-zinc-200 bg-white"
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </label>
+
+            {(nameFilter || selectedTypes.length > 0) && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="ml-2 rounded-lg px-3 py-2 bg-white border border-zinc-200 text-sm text-zinc-700 hover:bg-zinc-50"
+              >
+                Effacer les filtres
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="mt-6">
+          <div className="flex flex-wrap gap-2">
+            {availableTypes.length === 0 ? (
+              <span className="text-sm text-zinc-500">Types: —</span>
               ) : (
-                availableTypes.map((t) => (
-                  <label key={t} className="inline-flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selectedTypes.includes(t)}
-                      onChange={() => {
-                        setSelectedTypes((prev) =>
-                          prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]
-                        );
-                      }}
-                    />
-                    <span className="capitalize">{t}</span>
-                  </label>
-                ))
-              )}
-            </div>
+              availableTypes.map((typeName) => {
+                const active = selectedTypes.includes(typeName);
+                return (
+                  <button
+                    key={typeName}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTypes((prev) => (prev.includes(typeName) ? prev.filter((prevType) => prevType !== typeName) : [...prev, typeName]))
+                    }
+                    className={`type-pill type-${String(typeName).toLowerCase().replace(/[^a-z0-9]+/g, "-")}${
+                      active ? " active" : ""
+                    }`}
+                  >
+                    <span className="capitalize">{typeName}</span>
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
 
-        <section className="mt-6 w-full">
+        <section className="mt-6">
           <h2 className="mb-4 text-lg font-semibold">Pokémons</h2>
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filteredPokemons.length === 0 && !isLoading ? (
               <li className="text-sm text-zinc-500">Aucun pokémon trouvé.</li>
             ) : (
-              filteredPokemons.map((p) => (
-                <li key={p.id ?? p.name}>
-                  <PokemonCard pokemon={p} />
+              filteredPokemons.map((pokemonItem) => (
+                <li key={pokemonItem.id ?? pokemonItem.name}>
+                  <PokemonCard pokemon={pokemonItem} />
                 </li>
               ))
             )}
