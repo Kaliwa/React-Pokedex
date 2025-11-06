@@ -3,20 +3,14 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import extractTypeNames from "../lib/normalizeTypes";
 
 export default function PokemonCard({ pokemon }) {
   const id = pokemon?.id ?? pokemon?.pokedexId ?? null;
   const name = pokemon?.name ?? "-";
   const image = pokemon?.image ?? pokemon?.sprite ?? null;
 
-  let types = [];
-  if (Array.isArray(pokemon?.types)) {
-    types = pokemon.types.map((rawType) => (typeof rawType === "string" ? rawType : rawType.type?.name ?? rawType.name));
-  } else if (Array.isArray(pokemon?.types?.type)) {
-    types = pokemon.types.type;
-  } else if (pokemon?.type) {
-    types = Array.isArray(pokemon.type) ? pokemon.type : [pokemon.type];
-  }
+  const types = extractTypeNames(pokemon);
 
   const card = (
     <article className="group rounded-xl border bg-white p-3 text-center shadow-sm transition-transform hover:-translate-y-1 hover:scale-[1.02] hover:shadow-lg">

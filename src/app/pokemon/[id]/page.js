@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { getPokemon } from "../../../lib/pokedex";
+import extractTypeNames from "../../../lib/normalizeTypes";
 
 export default async function Page({ params }) {
   const { id } = await params;
@@ -21,10 +22,7 @@ export default async function Page({ params }) {
   }
 
   const image = pokemon.image ?? pokemon.sprite ?? null;
-  const typesRaw = pokemon.types ?? pokemon.type ?? [];
-  const types = Array.isArray(typesRaw)
-    ? typesRaw.map((typeItem) => (typeof typeItem === "string" ? typeItem : typeItem?.type?.name ?? typeItem?.name))
-    : [typesRaw];
+  const types = extractTypeNames(pokemon);
   const stats = pokemon.stats ?? pokemon.stat ?? {};
 
   return (

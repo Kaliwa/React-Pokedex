@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { getPokemons } from "../lib/pokedex";
 import PokemonCard from "../components/PokemonCard";
+import useDebounce from "../hooks/useDebounce";
+import { extractTypeNames } from "../lib/normalizeTypes";
 
 export default function Page() {
   const [pageLimit, setPageLimit] = useState(50);
@@ -12,7 +14,7 @@ export default function Page() {
   const [availableTypes, setAvailableTypes] = useState([]);
   const [selectedTypes, setSelectedTypes] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [debouncedName, setDebouncedName] = useState("");
+  const debouncedName = useDebounce(nameFilter, 300);
   const [hasMore, setHasMore] = useState(true);
 
   const fetchingRef = useRef(false);
@@ -34,16 +36,8 @@ export default function Page() {
           setAvailableTypes((prev) => {
             const newTypes = new Set(prev);
             for (const item of items) {
-              const raw = item?.types ?? item?.type ?? [];
-              if (Array.isArray(raw)) {
-                for (const rawType of raw) {
-                  const typeName = typeof rawType === "string" ? rawType : rawType?.type?.name ?? rawType?.name;
-                  if (typeName) newTypes.add(typeName);
-                }
-              } else if (raw) {
-                const typeName = typeof raw === "string" ? raw : raw?.type?.name ?? raw?.name;
-                if (typeName) newTypes.add(typeName);
-              }
+              const names = extractTypeNames(item);
+              for (const typeName of names) newTypes.add(typeName);
             }
             return Array.from(newTypes);
           });
@@ -77,15 +71,10 @@ export default function Page() {
     fetchPage(1, pageLimit, false);
   }, [pageLimit]);
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => setDebouncedName(nameFilter), 300);
-    return () => clearTimeout(timeoutId);
-  }, [nameFilter]);
 
   const clearFilters = useCallback(() => {
     setNameFilter("");
     setSelectedTypes([]);
-    setDebouncedName("");
     setCurrentPage(1);
     setHasMore(true);
     fetchPage(1, pageLimit, false);
@@ -108,10 +97,7 @@ export default function Page() {
       }
 
       if (selectedTypes.length > 0) {
-        const raw = pokemonItem?.types ?? pokemonItem?.type ?? [];
-        let pTypes = [];
-        if (Array.isArray(raw)) pTypes = raw.map((rawType) => (typeof rawType === "string" ? rawType : rawType?.type?.name ?? rawType?.name));
-        else if (raw) pTypes = Array.isArray(raw) ? raw : [raw];
+        const pTypes = extractTypeNames(pokemonItem);
         const has = pTypes.some((typeName) => selectedTypes.includes(typeName));
         if (!has) return false;
       }
@@ -173,7 +159,9 @@ export default function Page() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="ml-2 rounded-lg px-3 py-2 bg-white border border-zinc-200 text-sm text-zinc-700 hover:bg-zinc-50"
+                disabled={isLoading}
+                aria-busy={isLoading}
+                className="ml-2 rounded-lg px-3 py-2 bg-white border border-zinc-200 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Effacer les filtres
               </button>
